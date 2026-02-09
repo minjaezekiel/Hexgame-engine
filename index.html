@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>My HexGame</title>
+    <style>
+        body { margin: 0; padding: 0; overflow: hidden; font-family: Arial, sans-serif; }
+        #game-canvas { width: 100%; height: 100vh; display: block; }
+    </style>
+</head>
+<body>
+    <canvas id="game-canvas"></canvas>
+    
+    <!-- Dependencies -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/cannon-es@0.20.0/dist/cannon-es.js"></script>
+    
+    <!-- HexGameEngine -->
+    <script src="core_version_1.js"></script>
+    
+    <script>
+        // Wait for the page to fully load
+        window.addEventListener('load', function() {
+            // Check if the engine is properly loaded
+            if (typeof HexGameEngine === 'undefined') {
+                console.error('HexGameEngine not loaded! Check core_version_1.js');
+                return;
+            }
+            
+            // Create engine instance
+            const engine = new HexGameEngine('game-canvas', {
+                debug: true,
+                enablePhysics: true,
+                maxFPS: 60
+            });
+            
+            // Initialize the engine
+            engine.initialize().then(() => {
+                console.log('Engine ready!');
+                
+                // Create a simple scene
+                createSimpleScene(engine);
+                
+                // Start the engine
+                engine.start();
+                
+                // Add a button to open the builder
+                const builderBtn = document.createElement('button');
+                builderBtn.textContent = 'Open Visual Builder';
+                builderBtn.style.cssText = `
+                    position: absolute;
+                    top: 10px;
+                    right: 10px;
+                    padding: 10px 20px;
+                    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+                    color: white;
+                    border: none;
+                    border-radius: 5px;
+                    cursor: pointer;
+                    z-index: 100;
+                    font-size: 14px;
+                `;
+                builderBtn.addEventListener('click', () => {
+                    engine.enableBuilderMode();
+                });
+                document.body.appendChild(builderBtn);
+                
+            }).catch(error => {
+                console.error('Failed to initialize engine:', error);
+            });
+        });
+        
+        function createSimpleScene(engine) {
+            // Create ground
+            const ground = engine.createEntity('Ground');
+            ground.addComponent(RenderComponent, {
+                geometry: new THREE.BoxGeometry(20, 1, 20),
+                material: new THREE.MeshStandardMaterial({ color: 0x808080 })
+            });
+            ground.addComponent(PhysicsComponent, {
+                mass: 0,
+                shape: 'box'
+            });
+            ground.transform.position.y = -0.5;
+            engine.addEntity(ground);
+            
+            // Create player
+            const player = engine.createEntity('Player');
+            player.addComponent(RenderComponent, {
+                geometry: new THREE.BoxGeometry(1, 2, 1),
+                material: new THREE.MeshStandardMaterial({ color: 0x4444ff })
+            });
+            player.addComponent(MovementComponent, {
+                speed: 5,
+                rotationSpeed: 2,
+                gravityEnabled: true
+            });
+            player.addComponent(PhysicsComponent, {
+                mass: 1,
+                shape: 'box'
+            });
+            player.transform.position.y = 2;
+            engine.addEntity(player);
+            
+            // Create camera
+            const camera = engine.createEntity('Camera');
+            const cameraComp = camera.addComponent(CameraComponent, {
+                isMainCamera: true
+            });
+            cameraComp.setFollowTarget(player.transform, new THREE.Vector3(0, 5, 10));
+            cameraComp.setLookAtTarget(player.transform);
+            engine.addEntity(camera);
+            
+            // Add lighting
+            const light = engine.createEntity('MainLight');
+            light.addComponent(LightComponent, {
+                type: 'directional',
+                intensity: 0.8,
+                castShadow: true
+            });
+            light.transform.position.set(10, 10, 5);
+            engine.addEntity(light);
+            
+            // Setup input
+            engine.inputManager.mapAction('jump', 'Space');
+            engine.inputManager.mapAxis('horizontal', 'KeyD', 'KeyA', 0);
+            engine.inputManager.mapAxis('vertical', 'KeyW', 'KeyS', 1);
+            
+            // Add player control
+            engine.on('update', () => {
+                const player = engine.findEntity('Player');
+                if (player) {
+                    const movement = player.getComponent(MovementComponent);
+                    if (movement) {
+                        movement.move(
+                            engine.inputManager.getAxis('vertical'),
+                            engine.inputManager.getAxis('horizontal')
+                        );
+                        
+                        if (engine.inputManager.getAction('jump')) {
+                            movement.jump();
+                        }
+                    }
+                }
+            });
+        }
+    </script>
+</body>
+</html>
